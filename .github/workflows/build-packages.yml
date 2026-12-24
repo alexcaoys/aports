@@ -118,22 +118,27 @@ jobs:
           id
 
           echo "Mount permissions:"
-          ls -ld /home/buildozer/aports /home/buildozer/packages
-
-          doas chown -R buildozer:buildozer \
+          ls -ld \
+              /home/buildozer/.abuild \
               /home/buildozer/aports \
               /home/buildozer/packages
 
-          ls -ld /home/buildozer/aports /home/buildozer/packages
-          mkdir -p "$HOME/.abuild"
-          cp "$HOME"/.abuild/*.rsa "$HOME"/.abuild/*.rsa.pub "$HOME/.abuild/" 2>/dev/null || true
-          chmod 600 "$HOME"/.abuild/*.rsa 2>/dev/null || true
-          KEY=$(ls "$HOME"/.abuild/*.rsa 2>/dev/null | head -1)
+          doas chown -R buildozer:buildozer \
+              /home/buildozer/.abuild \
+              /home/buildozer/aports \
+              /home/buildozer/packages
+
+          ls -ld \
+              /home/buildozer/.abuild \
+              /home/buildozer/aports \
+              /home/buildozer/packages
+          chmod 600 /home/buildozer/.abuild/*.rsa 2>/dev/null || true
+          KEY=$(ls /home/buildozer/.abuild/*.rsa 2>/dev/null | head -1)
           if [ -z "$KEY" ]; then
             abuild-keygen -a -n
-            KEY=$(ls "$HOME"/.abuild/*.rsa | head -1)
+            KEY=$(ls /home/buildozer/.abuild/*.rsa | head -1)
           fi
-          echo "PACKAGER_PRIVKEY=\"$KEY\"" > "$HOME/.abuild/abuild.conf"
+          echo "PACKAGER_PRIVKEY=\"$KEY\"" > "/home/buildozer/.abuild/abuild.conf"
           cd "/home/buildozer/aports/$PKG"
           # abuild post-build index/cleanup can fail with "UNTRUSTED
           # signature" or "No such package: .makedepends-<pkg>" in the
