@@ -99,12 +99,14 @@ jobs:
           mkdir -p "$HOME/.abuild"
           if [ -n "$ABUILD_KEY" ]; then
             echo "$ABUILD_KEY" | base64 -d > "$HOME/.abuild/alex.rsa"
-            chmod 600 "$HOME/.abuild/alex.rsa"
           else
             # ephemeral fallback key (openssl is preinstalled on the runner)
             openssl genrsa -out "$HOME/.abuild/alex.rsa" 4096 2>/dev/null
-            chmod 600 "$HOME/.abuild/alex.rsa"
           fi
+          chmod 600 "$HOME/.abuild/alex.rsa"
+          # abuild-sign requires the .rsa.pub alongside the private key
+          openssl rsa -in "$HOME/.abuild/alex.rsa" -pubout \
+            -out "$HOME/.abuild/alex.rsa.pub" 2>/dev/null
           ls -la "$HOME/.abuild/"
 
       - name: Build package
