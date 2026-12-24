@@ -1,0 +1,160 @@
+name: Build packages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: 'Space-separated package dirs to build (default: all changed)'
+        required: false
+
+jobs:
+  detect:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+      has_packages: ${{ steps.set-matrix.outputs.has_packages }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect packages to build
+        id: set-matrix
+        env:
+          INPUT_PACKAGES: ${{ github.event.inputs.packages }}
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          # manual selection wins
+          if [ -n "$INPUT_PACKAGES" ]; then
+            pkgs="$INPUT_PACKAGES"
+          else
+            # find top-level dirs containing an APKBUILD that changed
+            if [ "$EVENT" = "pull_request" ]; then
+              BASE="origin/${{ github.base_ref }}"
+            else
+              BASE="$BEFORE"
+              # fallback for new branches / force pushes
+              if ! git rev-parse --verify "$BASE" >/dev/null 2>&1; then
+                BASE="HEAD~1"
+              fi
+            fi
+            pkgs=$(git diff --name-only "$BASE" "$GITHUB_SHA" 2>/dev/null | \
+              cut -d/ -f1 | sort -u | while read -r d; do
+                [ -f "$d/APKBUILD" ] && echo "$d"
+              done)
+          fi
+          # build matrix JSON
+          if [ -z "$pkgs" ]; then
+            echo "matrix={\"package\":[]}" >> "$GITHUB_OUTPUT"
+            echo "has_packages=false" >> "$GITHUB_OUTPUT"
+          else
+            json=$(echo "$pkgs" | tr ' ' '\n' | jq -R . | jq -s '{"package":(.)}')
+            echo "matrix=$json" >> "$GITHUB_OUTPUT"
+            echo "has_packages=true" >> "$GITHUB_OUTPUT"
+            echo "Will build: $pkgs"
+          fi
+
+  build:
+    needs: detect
+    if: needs.detect.outputs.has_packages == 'true'
+    runs-on: ubuntu-24.04
+    container:
+      image: alpine:edge
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
+    steps:
+      - name: Install deps
+        run: |
+          echo "https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/apk/repositories
+          apk update
+          apk add abuild alpine-sdk sudo bc bison dtc flex mawk \
+            gcc g++ make perl python3 curl git jq
+
+      - name: Setup build user
+        run: |
+          adduser -D buildozer
+          addgroup buildozer abuild
+          echo "buildozer ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+          mkdir -p /home/buildozer/.abuild
+          chown -R buildozer:abuild /home/buildozer
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup signing key
+        env:
+          ABUILD_KEY: ${{ secrets.ABUILD_KEY }}
+        run: |
+          if [ -n "$ABUILD_KEY" ]; then
+            echo "$ABUILD_KEY" | base64 -d > /home/buildozer/.abuild/alex.rsa
+            chmod 600 /home/buildozer/.abuild/alex.rsa
+            openssl rsa -in /home/buildozer/.abuild/alex.rsa -pubout \
+              -out /home/buildozer/.abuild/alex.rsa.pub 2>/dev/null
+          else
+            sudo -u buildozer abuild-keygen -a -n
+          fi
+          KEY=$(ls /home/buildozer/.abuild/*.rsa | head -1)
+          echo "PACKAGER_PRIVKEY=\"$KEY\"" > /home/buildozer/.abuild/abuild.conf
+          chown -R buildozer:abuild /home/buildozer/.abuild
+
+      - name: Fix ownership
+        run: chown -R buildozer:abuild "$GITHUB_WORKSPACE"
+
+      - name: Build package
+        run: |
+          sudo -u buildozer sh -c "
+            cd '$GITHUB_WORKSPACE/${{ matrix.package }}' &&
+            abuild -r -P /home/buildozer/packages
+          "
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p artifacts
+          find /home/buildozer/packages -name '*.apk' -exec cp {} artifacts/ \;
+          cp /home/buildozer/.abuild/*.rsa.pub artifacts/ 2>/dev/null || true
+          sudo -u buildozer sh -c "
+            apk index --allow-untrusted -vU \
+              -o artifacts/APKINDEX.tar.gz artifacts/*.apk &&
+            abuild-sign -k \$(ls /home/buildozer/.abuild/*.rsa | head -1) artifacts/APKINDEX.tar.gz
+          "
+          ls -la artifacts/
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.package }}
+          path: artifacts/
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    needs: [detect, build]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.detect.outputs.has_packages == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: packages
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="packages-$(date +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" packages/* \
+            --title "Package builds $TAG" \
+            --notes "Automated builds from ${{ github.sha }}"
