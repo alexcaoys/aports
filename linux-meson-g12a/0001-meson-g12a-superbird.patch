@@ -5907,19 +5907,6 @@ index 2f79ec4a2063..4b52404bee36 100644
  	{ .compatible = "winstar,wf40eswaa6mnn0", .data = &wf40eswaa6mnn0_desc },
  	{ }
  };
-diff --git a/drivers/iio/light/tsl2772.c b/drivers/iio/light/tsl2772.c
-index 0b171106441a..ffbde1540114 100644
---- a/drivers/iio/light/tsl2772.c
-+++ b/drivers/iio/light/tsl2772.c
-@@ -1263,7 +1263,7 @@ static int tsl2772_read_raw(struct iio_dev *indio_dev,
- 		}
- 		break;
- 	case IIO_CHAN_INFO_CALIBSCALE:
--		if (chan->type == IIO_LIGHT)
-+		if (chan->type == IIO_INTENSITY)
- 			*val = tsl2772_als_gain[chip->settings.als_gain];
- 		else
- 			*val = tsl2772_prox_gain[chip->settings.prox_gain];
 diff --git a/drivers/pinctrl/meson/pinctrl-meson.c b/drivers/pinctrl/meson/pinctrl-meson.c
 index 4507dc8b5563..54725b421ea3 100644
 --- a/drivers/pinctrl/meson/pinctrl-meson.c
