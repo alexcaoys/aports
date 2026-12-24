@@ -79,28 +79,14 @@ jobs:
     if: needs.detect.outputs.has_packages == 'true'
     # native arm64 runner: packages here target aarch64 (arch="aarch64"
     # in APKBUILD), and x86_64 runners would skip them. Free for public repos.
+    # NOTE: no container: JS-based actions (checkout, upload-artifact) don't
+    # run inside containers on ARM64 runners, so we build directly on the
+    # Ubuntu host and install abuild deps with apt instead.
     runs-on: ubuntu-26.04-arm
-    container:
-      image: alpine:edge
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
     steps:
-      - name: Install deps
-        run: |
-          echo "https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/apk/repositories
-          apk update
-          apk add abuild alpine-sdk sudo bc bison dtc flex mawk \
-            gcc g++ make perl python3 curl git jq
-
-      - name: Setup build user
-        run: |
-          adduser -D buildozer
-          addgroup buildozer abuild
-          echo "buildozer ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
-          mkdir -p /home/buildozer/.abuild
-          chown -R buildozer:abuild /home/buildozer
-
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -110,38 +96,70 @@ jobs:
         env:
           ABUILD_KEY: ${{ secrets.ABUILD_KEY }}
         run: |
+          mkdir -p "$HOME/.abuild"
           if [ -n "$ABUILD_KEY" ]; then
-            echo "$ABUILD_KEY" | base64 -d > /home/buildozer/.abuild/alex.rsa
-            chmod 600 /home/buildozer/.abuild/alex.rsa
-            openssl rsa -in /home/buildozer/.abuild/alex.rsa -pubout \
-              -out /home/buildozer/.abuild/alex.rsa.pub 2>/dev/null
+            echo "$ABUILD_KEY" | base64 -d > "$HOME/.abuild/alex.rsa"
+            chmod 600 "$HOME/.abuild/alex.rsa"
           else
-            sudo -u buildozer abuild-keygen -a -n
+            # ephemeral fallback key (openssl is preinstalled on the runner)
+            openssl genrsa -out "$HOME/.abuild/alex.rsa" 4096 2>/dev/null
+            chmod 600 "$HOME/.abuild/alex.rsa"
           fi
-          KEY=$(ls /home/buildozer/.abuild/*.rsa | head -1)
-          echo "PACKAGER_PRIVKEY=\"$KEY\"" > /home/buildozer/.abuild/abuild.conf
-          chown -R buildozer:abuild /home/buildozer/.abuild
-
-      - name: Fix ownership
-        run: chown -R buildozer:abuild "$GITHUB_WORKSPACE"
+          ls -la "$HOME/.abuild/"
 
       - name: Build package
         run: |
-          sudo -u buildozer sh -c "
-            cd '$GITHUB_WORKSPACE/${{ matrix.package }}' &&
-            abuild -r -P /home/buildozer/packages
-          "
+          # JS-based actions can't run inside containers on ARM64 runners,
+          # so actions run on the host and abuild runs via docker instead.
+          mkdir -p "$RUNNER_TEMP/pkgs"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/home/buildozer/aports" \
+            -v "$HOME/.abuild:/home/buildozer/.abuild" \
+            -v "$RUNNER_TEMP/pkgs:/home/buildozer/packages" \
+            -e PKG="${{ matrix.package }}" \
+            alpine:edge /bin/sh -c '
+              set -e
+              echo "https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/apk/repositories
+              apk update -q
+              apk add -q abuild sudo bc bison dtc flex mawk \
+                gcc g++ make perl python3 binutils findutils \
+                elfutils-dev openssl-dev zstd pahole bpftool \
+                linux-headers linux-firmware-any gmp-dev mpc1-dev mpfr-dev
+              adduser -D buildozer
+              addgroup buildozer abuild
+              echo "buildozer ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+              chown -R buildozer:abuild /home/buildozer
+              KEY=$(ls /home/buildozer/.abuild/*.rsa 2>/dev/null | head -1)
+              if [ -z "$KEY" ]; then
+                sudo -u buildozer abuild-keygen -a -n
+                KEY=$(ls /home/buildozer/.abuild/*.rsa | head -1)
+              fi
+              echo "PACKAGER_PRIVKEY=\"$KEY\"" > /home/buildozer/.abuild/abuild.conf
+              cd "/home/buildozer/aports/$PKG"
+              sudo -u buildozer abuild -r -P /home/buildozer/packages
+            '
 
       - name: Collect artifacts
         run: |
           mkdir -p artifacts
-          find /home/buildozer/packages -name '*.apk' -exec cp {} artifacts/ \;
-          cp /home/buildozer/.abuild/*.rsa.pub artifacts/ 2>/dev/null || true
-          sudo -u buildozer sh -c "
-            apk index --allow-untrusted -vU \
-              -o artifacts/APKINDEX.tar.gz artifacts/*.apk &&
-            abuild-sign -k \$(ls /home/buildozer/.abuild/*.rsa | head -1) artifacts/APKINDEX.tar.gz
-          "
+          # packages were built inside the docker container into $RUNNER_TEMP/pkgs
+          find "$RUNNER_TEMP/pkgs" -name '*.apk' -exec cp {} artifacts/ \; 2>/dev/null || true
+          # derive and stash the public key for the release
+          if [ -f "$HOME/.abuild/alex.rsa" ]; then
+            openssl rsa -in "$HOME/.abuild/alex.rsa" -pubout \
+              -out artifacts/alex.rsa.pub 2>/dev/null || true
+          fi
+          # sign the APKINDEX with the same key (inside alpine, has abuild-sign)
+          if ls artifacts/*.apk >/dev/null 2>&1; then
+            docker run --rm \
+              -v "$PWD/artifacts:/artifacts" \
+              -v "$HOME/.abuild:/keys:ro" \
+              alpine:edge /bin/sh -c '
+                apk add -q abuild >/dev/null 2>&1 || apk add -q apk-tools
+                apk index --allow-untrusted -o /artifacts/APKINDEX.tar.gz /artifacts/*.apk
+                abuild-sign -k "$(ls /keys/*.rsa | head -1)" /artifacts/APKINDEX.tar.gz
+              '
+          fi
           ls -la artifacts/
 
       - name: Upload artifacts
