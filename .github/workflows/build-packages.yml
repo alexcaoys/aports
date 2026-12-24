@@ -12,13 +12,13 @@ on:
 
 jobs:
   detect:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
       has_packages: ${{ steps.set-matrix.outputs.has_packages }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -63,7 +63,7 @@ jobs:
   build:
     needs: detect
     if: needs.detect.outputs.has_packages == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     container:
       image: alpine:edge
     strategy:
@@ -86,7 +86,7 @@ jobs:
           chown -R buildozer:abuild /home/buildozer
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -129,7 +129,7 @@ jobs:
           ls -la artifacts/
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: packages-${{ matrix.package }}
           path: artifacts/
@@ -139,12 +139,12 @@ jobs:
   release:
     needs: [detect, build]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.detect.outputs.has_packages == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: packages-*
           merge-multiple: true
