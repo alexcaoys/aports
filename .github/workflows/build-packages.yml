@@ -116,9 +116,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pkgs"
           cat > "$RUNNER_TEMP/build.sh" <<'EOS'
           set -e
-          # only the rsa key files are mounted into ~/.abuild (the image's
-          # own ~/.abuild is world-writable), so abuild.conf can be written
-          # there normally
+          # the workspace and packages mounts arrive runner-owned; hand
+          # them to buildozer (the :ro key mounts are skipped, non-fatal)
+          chown -R buildozer:buildozer /home/buildozer/aports \
+            /home/buildozer/packages 2>/dev/null || true
+          # copy the read-only mounted keys into the image's writable
+          # ~/.abuild so abuild.conf can be written there normally
+          mkdir -p "$HOME/.abuild"
+          cp "$HOME"/.abuild/*.rsa "$HOME"/.abuild/*.rsa.pub "$HOME/.abuild/" 2>/dev/null || true
+          chmod 600 "$HOME"/.abuild/*.rsa 2>/dev/null || true
           KEY=$(ls "$HOME"/.abuild/*.rsa 2>/dev/null | head -1)
           if [ -z "$KEY" ]; then
             abuild-keygen -a -n
@@ -139,13 +145,16 @@ jobs:
           }
           EOS
           docker run --rm \
+            -u root \
             -v "$GITHUB_WORKSPACE:/home/buildozer/aports" \
             -v "$HOME/.abuild/alex.rsa:/home/buildozer/.abuild/alex.rsa:ro" \
             -v "$HOME/.abuild/alex.rsa.pub:/home/buildozer/.abuild/alex.rsa.pub:ro" \
             -v "$RUNNER_TEMP/pkgs:/home/buildozer/packages" \
             -v "$RUNNER_TEMP/build.sh:/build.sh:ro" \
             -e PKG="${{ matrix.package }}" \
-            alpinelinux/build-base:latest /bin/sh /build.sh
+            -e HOME=/home/buildozer \
+            alpinelinux/build-base:latest \
+            /bin/sh -c 'exec doas -u buildozer /bin/sh /build.sh'
 
       - name: Collect artifacts
         run: |
