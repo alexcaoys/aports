@@ -28,26 +28,32 @@ jobs:
         env:
           INPUT_PACKAGES: ${{ github.event.inputs.packages }}
           BEFORE: ${{ github.event.before }}
+          BASE_REF: ${{ github.base_ref }}
           EVENT: ${{ github.event_name }}
         run: |
+          set -uo pipefail
           # manual selection wins
           if [ -n "$INPUT_PACKAGES" ]; then
             pkgs="$INPUT_PACKAGES"
           else
             # find top-level dirs containing an APKBUILD that changed
             if [ "$EVENT" = "pull_request" ]; then
-              BASE="origin/${{ github.base_ref }}"
+              BASE="origin/$BASE_REF"
             else
               BASE="$BEFORE"
-              # fallback for new branches / force pushes
-              if ! git rev-parse --verify "$BASE" >/dev/null 2>&1; then
+              # fall back to previous commit for new branches / force pushes
+              if ! git rev-parse --verify "${BASE}^{commit}" >/dev/null 2>&1; then
                 BASE="HEAD~1"
               fi
             fi
-            pkgs=$(git diff --name-only "$BASE" "$GITHUB_SHA" 2>/dev/null | \
-              cut -d/ -f1 | sort -u | while read -r d; do
-                [ -f "$d/APKBUILD" ] && echo "$d"
-              done)
+            changed=$(git diff --name-only "$BASE" "$GITHUB_SHA" | \
+              cut -d/ -f1 | sort -u)
+            pkgs=""
+            for d in $changed; do
+              if [ -f "$d/APKBUILD" ]; then
+                pkgs="$pkgs $d"
+              fi
+            done
           fi
           # build matrix JSON
           if [ -z "$pkgs" ]; then
