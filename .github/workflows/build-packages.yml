@@ -111,50 +111,36 @@ jobs:
 
       - name: Build package
         run: |
-          # JS-based actions can't run inside containers on ARM64 runners,
-          # so actions run on the host and abuild runs via docker instead.
           mkdir -p "$RUNNER_TEMP/pkgs"
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/home/buildozer/aports" \
             -v "$HOME/.abuild:/home/buildozer/.abuild" \
             -v "$RUNNER_TEMP/pkgs:/home/buildozer/packages" \
             -e PKG="${{ matrix.package }}" \
-            alpine:edge /bin/sh -c '
+            alpinelinux/build-base:latest /bin/sh -c '
               set -e
-              echo "https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/apk/repositories
-              apk update -q
-              apk add -q abuild doas bc bison dtc flex mawk \
-                gcc g++ make perl python3 binutils findutils \
-                elfutils-dev openssl-dev zstd pahole bpftool \
-                linux-headers linux-firmware-any gmp-dev mpc1-dev mpfr-dev
-              adduser -D buildozer
-              addgroup buildozer abuild
-              mkdir -p /home/buildozer/packages
-              chown -R buildozer:abuild /home/buildozer
-              # use doas instead of sudo: sudo tries to resolve the caller's
-              # HOME and fails with "user 'buildozer' not found" in this
-              # container environment; doas just works
-              echo "permit nopass root" > /etc/doas.conf
-              echo "permit nopass buildozer" >> /etc/doas.conf
-              KEY=$(ls /home/buildozer/.abuild/*.rsa 2>/dev/null | head -1)
-              if [ -z "$KEY" ]; then
-                doas -u buildozer abuild-keygen -a -n
-                KEY=$(ls /home/buildozer/.abuild/*.rsa | head -1)
-              fi
-              echo "PACKAGER_PRIVKEY=\"$KEY\"" > /home/buildozer/.abuild/abuild.conf
-              chown buildozer:abuild /home/buildozer/.abuild/abuild.conf
-              cd "/home/buildozer/aports/$PKG"
-              # abuild's post-build index/cleanup can fail with
-              # "UNTRUSTED signature" or "No such package: .makedepends-<pkg>"
-              # in the throwaway container. That happens AFTER the .apk files
-              # are written, so tolerate the failure only if packages exist.
-              doas -u buildozer abuild -r -P /home/buildozer/packages || {
-                if find /home/buildozer/packages -name '*.apk' | grep -q .; then
-                  echo "abuild exited non-zero but .apk files were produced; continuing"
-                else
-                  exit 1
+              chown -R buildozer:abuild /home/buildozer/aports \
+                /home/buildozer/.abuild /home/buildozer/packages
+              doas -u buildozer sh -c "
+                KEY=\$(ls /home/buildozer/.abuild/*.rsa 2>/dev/null | head -1)
+                if [ -z \"\$KEY\" ]; then
+                  abuild-keygen -a -n
+                  KEY=\$(ls /home/buildozer/.abuild/*.rsa | head -1)
                 fi
-              }
+                echo \"PACKAGER_PRIVKEY=\\\"\$KEY\\\"\" > /home/buildozer/.abuild/abuild.conf
+                cd \"/home/buildozer/aports/\$PKG\"
+                # abuild post-build index/cleanup can fail with \"UNTRUSTED
+                # signature\" or \"No such package: .makedepends-<pkg>\" in the
+                # throwaway container. That happens AFTER the .apk files are
+                # written, so tolerate the failure only if packages exist.
+                abuild -r -P /home/buildozer/packages || {
+                  if find /home/buildozer/packages -name \"*.apk\" | grep -q .; then
+                    echo \"abuild exited non-zero but .apk files were produced; continuing\"
+                  else
+                    exit 1
+                  fi
+                }
+              "
             '
 
       - name: Collect artifacts
@@ -167,13 +153,13 @@ jobs:
             openssl rsa -in "$HOME/.abuild/alex.rsa" -pubout \
               -out artifacts/alex.rsa.pub 2>/dev/null || true
           fi
-          # sign the APKINDEX with the same key (inside alpine, has abuild-sign)
+          # sign the APKINDEX with the same key (build-base has abuild-sign
+          # preinstalled, runs as root by default)
           if ls artifacts/*.apk >/dev/null 2>&1; then
             docker run --rm \
               -v "$PWD/artifacts:/artifacts" \
               -v "$HOME/.abuild:/keys:ro" \
-              alpine:edge /bin/sh -c '
-                apk add -q abuild >/dev/null 2>&1 || apk add -q apk-tools
+              alpinelinux/build-base:latest /bin/sh -c '
                 apk index --allow-untrusted -o /artifacts/APKINDEX.tar.gz /artifacts/*.apk
                 abuild-sign -k "$(ls /keys/*.rsa | head -1)" /artifacts/APKINDEX.tar.gz
               '
