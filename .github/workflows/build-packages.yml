@@ -115,12 +115,14 @@ jobs:
           # issues with the inline /bin/sh -c '...' form.
           mkdir -p "$RUNNER_TEMP/pkgs"
           cat > "$RUNNER_TEMP/build.sh" <<'EOS'
+          # the .abuild mount is root-owned on the runner, so don't write
+          # into it; keep abuild.conf in the container-local home instead
           KEY=$(ls /home/buildozer/.abuild/*.rsa 2>/dev/null | head -1)
           if [ -z "$KEY" ]; then
             abuild-keygen -a -n
-            KEY=$(ls /home/buildozer/.abuild/*.rsa | head -1)
+            KEY=$(ls "$HOME"/.abuild/*.rsa | head -1)
           fi
-          echo "PACKAGER_PRIVKEY=\"$KEY\"" > /home/buildozer/.abuild/abuild.conf
+          echo "PACKAGER_PRIVKEY=\"$KEY\"" > "$HOME/.abuild/abuild.conf"
           cd "/home/buildozer/aports/$PKG"
           # abuild post-build index/cleanup can fail with "UNTRUSTED
           # signature" or "No such package: .makedepends-<pkg>" in the
