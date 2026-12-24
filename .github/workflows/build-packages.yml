@@ -111,32 +111,36 @@ jobs:
 
       - name: Build package
         run: |
+          # Write the container script to a file: avoids nested quoting
+          # issues with the inline /bin/sh -c '...' form.
           mkdir -p "$RUNNER_TEMP/pkgs"
+          cat > "$RUNNER_TEMP/build.sh" <<'EOS'
+          KEY=$(ls /home/buildozer/.abuild/*.rsa 2>/dev/null | head -1)
+          if [ -z "$KEY" ]; then
+            abuild-keygen -a -n
+            KEY=$(ls /home/buildozer/.abuild/*.rsa | head -1)
+          fi
+          echo "PACKAGER_PRIVKEY=\"$KEY\"" > /home/buildozer/.abuild/abuild.conf
+          cd "/home/buildozer/aports/$PKG"
+          # abuild post-build index/cleanup can fail with "UNTRUSTED
+          # signature" or "No such package: .makedepends-<pkg>" in the
+          # throwaway container. That happens AFTER the .apk files are
+          # written, so tolerate the failure only if packages exist.
+          abuild -r -P /home/buildozer/packages || {
+            if find /home/buildozer/packages -name "*.apk" | grep -q .; then
+              echo "abuild exited non-zero but .apk files were produced; continuing"
+            else
+              exit 1
+            fi
+          }
+          EOS
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/home/buildozer/aports" \
             -v "$HOME/.abuild:/home/buildozer/.abuild" \
             -v "$RUNNER_TEMP/pkgs:/home/buildozer/packages" \
+            -v "$RUNNER_TEMP/build.sh:/build.sh:ro" \
             -e PKG="${{ matrix.package }}" \
-            alpinelinux/build-base:latest /bin/sh -c '
-              KEY=\$(ls /home/buildozer/.abuild/*.rsa 2>/dev/null | head -1)
-              if [ -z \"\$KEY\" ]; then
-                abuild-keygen -a -n
-                KEY=\$(ls /home/buildozer/.abuild/*.rsa | head -1)
-              fi
-              echo \"PACKAGER_PRIVKEY=\\\"\$KEY\\\"\" > /home/buildozer/.abuild/abuild.conf
-              cd \"/home/buildozer/aports/\$PKG\"
-              # abuild post-build index/cleanup can fail with \"UNTRUSTED
-              # signature\" or \"No such package: .makedepends-<pkg>\" in the
-              # throwaway container. That happens AFTER the .apk files are
-              # written, so tolerate the failure only if packages exist.
-              abuild -r -P /home/buildozer/packages || {
-                if find /home/buildozer/packages -name \"*.apk\" | grep -q .; then
-                  echo \"abuild exited non-zero but .apk files were produced; continuing\"
-                else
-                  exit 1
-                fi
-              }
-            '
+            alpinelinux/build-base:latest /bin/sh /build.sh
 
       - name: Collect artifacts
         run: |
