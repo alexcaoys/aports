@@ -37,17 +37,23 @@ jobs:
             pkgs="$INPUT_PACKAGES"
           else
             # find top-level dirs containing an APKBUILD that changed
+            BASE=""
             if [ "$EVENT" = "pull_request" ]; then
               BASE="origin/$BASE_REF"
-            else
+            elif [ -n "$BEFORE" ] && \
+                 ! echo "$BEFORE" | grep -q '^0*$'; then
               BASE="$BEFORE"
-              # fall back to previous commit for new branches / force pushes
-              if ! git rev-parse --verify "${BASE}^{commit}" >/dev/null 2>&1; then
-                BASE="HEAD~1"
-              fi
             fi
+            # fall back to previous commit for new branches, force pushes,
+            # and workflow_dispatch (where event.before is empty)
+            if [ -z "$BASE" ] || \
+               ! git rev-parse --verify "${BASE}^{commit}" >/dev/null 2>&1; then
+              BASE="HEAD~1"
+            fi
+            echo "diffing $BASE..$GITHUB_SHA"
             changed=$(git diff --name-only "$BASE" "$GITHUB_SHA" | \
               cut -d/ -f1 | sort -u)
+            echo "changed top-level dirs: $changed"
             pkgs=""
             for d in $changed; do
               if [ -f "$d/APKBUILD" ]; then
@@ -55,6 +61,7 @@ jobs:
               fi
             done
           fi
+          echo "packages to build:$pkgs"
           # build matrix JSON
           if [ -z "$pkgs" ]; then
             echo "matrix={\"package\":[]}" >> "$GITHUB_OUTPUT"
