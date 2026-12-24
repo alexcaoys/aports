@@ -62,15 +62,16 @@ jobs:
             done
           fi
           echo "packages to build:$pkgs"
-          # build matrix JSON
+          # build matrix JSON (single line; $GITHUB_OUTPUT rejects multiline
+          # values unless written with delimiters)
           if [ -z "$pkgs" ]; then
-            echo "matrix={\"package\":[]}" >> "$GITHUB_OUTPUT"
+            echo 'matrix={"package":[]}' >> "$GITHUB_OUTPUT"
             echo "has_packages=false" >> "$GITHUB_OUTPUT"
           else
-            json=$(echo "$pkgs" | tr ' ' '\n' | jq -R . | jq -s '{"package":(.)}')
+            json=$(echo "$pkgs" | tr ' ' '\n' | grep -v '^$' | jq -R . | jq -sc '{"package":(.)}')
             echo "matrix=$json" >> "$GITHUB_OUTPUT"
             echo "has_packages=true" >> "$GITHUB_OUTPUT"
-            echo "Will build: $pkgs"
+            echo "Will build:$pkgs"
           fi
 
   build:
