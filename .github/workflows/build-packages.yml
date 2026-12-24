@@ -120,7 +120,7 @@ jobs:
           echo "Mount permissions:"
           ls -ld /home/buildozer/aports /home/buildozer/packages
 
-          chown -R buildozer:buildozer \
+          doas chown -R buildozer:buildozer \
               /home/buildozer/aports \
               /home/buildozer/packages
 
