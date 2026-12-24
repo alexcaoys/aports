@@ -123,27 +123,32 @@ jobs:
               set -e
               echo "https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/apk/repositories
               apk update -q
-              apk add -q abuild sudo bc bison dtc flex mawk \
+              apk add -q abuild doas bc bison dtc flex mawk \
                 gcc g++ make perl python3 binutils findutils \
                 elfutils-dev openssl-dev zstd pahole bpftool \
                 linux-headers linux-firmware-any gmp-dev mpc1-dev mpfr-dev
               adduser -D buildozer
               addgroup buildozer abuild
-              echo "buildozer ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+              mkdir -p /home/buildozer/packages
               chown -R buildozer:abuild /home/buildozer
+              # use doas instead of sudo: sudo tries to resolve the caller's
+              # HOME and fails with "user 'buildozer' not found" in this
+              # container environment; doas just works
+              echo "permit nopass root" > /etc/doas.conf
+              echo "permit nopass buildozer" >> /etc/doas.conf
               KEY=$(ls /home/buildozer/.abuild/*.rsa 2>/dev/null | head -1)
               if [ -z "$KEY" ]; then
-                sudo -u buildozer abuild-keygen -a -n
+                doas -u buildozer abuild-keygen -a -n
                 KEY=$(ls /home/buildozer/.abuild/*.rsa | head -1)
               fi
               echo "PACKAGER_PRIVKEY=\"$KEY\"" > /home/buildozer/.abuild/abuild.conf
+              chown buildozer:abuild /home/buildozer/.abuild/abuild.conf
               cd "/home/buildozer/aports/$PKG"
-              # abuild's post-build cleanup can fail with
-              # "ERROR: No such package: .makedepends-<pkg>" when the
-              # makedepends pseudo-package state gets out of sync in the
-              # throwaway container. That happens AFTER the .apk files are
-              # written, so tolerate the failure only if packages exist.
-              sudo -u buildozer abuild -r -P /home/buildozer/packages || {
+              # abuild's post-build index/cleanup can fail with
+              # "UNTRUSTED signature" or "No such package: .makedepends-<pkg>"
+              # in the throwaway container. That happens AFTER the .apk files
+              # are written, so tolerate the failure only if packages exist.
+              doas -u buildozer abuild -r -P /home/buildozer/packages || {
                 if find /home/buildozer/packages -name '*.apk' | grep -q .; then
                   echo "abuild exited non-zero but .apk files were produced; continuing"
                 else
