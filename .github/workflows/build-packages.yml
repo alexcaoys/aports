@@ -114,12 +114,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pkgs"
           cat > "$RUNNER_TEMP/build.sh" <<'EOS'
           set -e
-          # the workspace and packages mounts arrive runner-owned; hand
-          # them to buildozer (the :ro key mounts are skipped, non-fatal)
-          chown -R buildozer:buildozer /home/buildozer/aports \
-            /home/buildozer/packages 2>/dev/null || true
-          # copy the read-only mounted keys into the image's writable
-          # ~/.abuild so abuild.conf can be written there normally
+          echo "Current identity:"
+          id
+
+          echo "Mount permissions:"
+          ls -ld /home/buildozer/aports /home/buildozer/packages
+
+          chown -R buildozer:buildozer \
+              /home/buildozer/aports \
+              /home/buildozer/packages
+
+          ls -ld /home/buildozer/aports /home/buildozer/packages
           mkdir -p "$HOME/.abuild"
           cp "$HOME"/.abuild/*.rsa "$HOME"/.abuild/*.rsa.pub "$HOME/.abuild/" 2>/dev/null || true
           chmod 600 "$HOME"/.abuild/*.rsa 2>/dev/null || true
@@ -148,7 +153,7 @@ jobs:
             -v "$RUNNER_TEMP/pkgs:/home/buildozer/packages" \
             -v "$RUNNER_TEMP/build.sh:/build.sh:ro" \
             -e PKG="${{ matrix.package }}" \
-            alpinelinux/build-base:latest /bin/sh -c 'exec /build.sh'
+            alpinelinux/build-base:latest /bin/sh /build.sh
 
       - name: Collect artifacts
         run: |
