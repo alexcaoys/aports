@@ -115,9 +115,11 @@ jobs:
           # issues with the inline /bin/sh -c '...' form.
           mkdir -p "$RUNNER_TEMP/pkgs"
           cat > "$RUNNER_TEMP/build.sh" <<'EOS'
-          # the .abuild mount is root-owned on the runner, so don't write
-          # into it; keep abuild.conf in the container-local home instead
-          KEY=$(ls /home/buildozer/.abuild/*.rsa 2>/dev/null | head -1)
+          set -e
+          # only the rsa key files are mounted into ~/.abuild (the image's
+          # own ~/.abuild is world-writable), so abuild.conf can be written
+          # there normally
+          KEY=$(ls "$HOME"/.abuild/*.rsa 2>/dev/null | head -1)
           if [ -z "$KEY" ]; then
             abuild-keygen -a -n
             KEY=$(ls "$HOME"/.abuild/*.rsa | head -1)
@@ -138,7 +140,8 @@ jobs:
           EOS
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/home/buildozer/aports" \
-            -v "$HOME/.abuild:/home/buildozer/.abuild" \
+            -v "$HOME/.abuild/alex.rsa:/home/buildozer/.abuild/alex.rsa:ro" \
+            -v "$HOME/.abuild/alex.rsa.pub:/home/buildozer/.abuild/alex.rsa.pub:ro" \
             -v "$RUNNER_TEMP/pkgs:/home/buildozer/packages" \
             -v "$RUNNER_TEMP/build.sh:/build.sh:ro" \
             -e PKG="${{ matrix.package }}" \
