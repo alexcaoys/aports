@@ -138,7 +138,18 @@ jobs:
               fi
               echo "PACKAGER_PRIVKEY=\"$KEY\"" > /home/buildozer/.abuild/abuild.conf
               cd "/home/buildozer/aports/$PKG"
-              sudo -u buildozer abuild -r -P /home/buildozer/packages
+              # abuild's post-build cleanup can fail with
+              # "ERROR: No such package: .makedepends-<pkg>" when the
+              # makedepends pseudo-package state gets out of sync in the
+              # throwaway container. That happens AFTER the .apk files are
+              # written, so tolerate the failure only if packages exist.
+              sudo -u buildozer abuild -r -P /home/buildozer/packages || {
+                if find /home/buildozer/packages -name '*.apk' | grep -q .; then
+                  echo "abuild exited non-zero but .apk files were produced; continuing"
+                else
+                  exit 1
+                fi
+              }
             '
 
       - name: Collect artifacts
@@ -186,11 +197,36 @@ jobs:
           merge-multiple: true
           path: packages
 
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            */APKBUILD
+
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="packages-$(date +%Y%m%d-%H%M%S)"
+          # tag with the linux kernel version (+ pkgrel) when building a
+          # kernel package, e.g. linux-7.3.11-r0; fall back to timestamp
+          KVER=""
+          for f in */APKBUILD; do
+            [ -f "$f" ] || continue
+            v=$(sed -n 's/^pkgver=//p' "$f" | head -1)
+            r=$(sed -n 's/^pkgrel=//p' "$f" | head -1)
+            if [ -n "$v" ]; then
+              KVER="${v}-r${r:-0}"
+              break
+            fi
+          done
+          if [ -n "$KVER" ]; then
+            TAG="linux-$KVER"
+            TITLE="Linux kernel $KVER"
+          else
+            TAG="packages-$(date +%Y%m%d-%H%M%S)"
+            TITLE="Package builds $TAG"
+          fi
           gh release create "$TAG" packages/* \
-            --title "Package builds $TAG" \
+            --title "$TITLE" \
             --notes "Automated builds from ${{ github.sha }}"
