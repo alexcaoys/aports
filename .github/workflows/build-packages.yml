@@ -244,8 +244,34 @@ jobs:
       - name: Download APK artifacts
         uses: actions/download-artifact@v8
         with:
-          path: packages
+          pattern: '*'
+          path: downloaded
           merge-multiple: false
+
+      - name: Organize package artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p packages
+
+          # Locate release metadata and use its parent directory.
+          while IFS= read -r -d '' tag_file; do
+            source_dir=$(dirname "$tag_file")
+            tag=$(<"$tag_file")
+
+            package_name="${tag%-*}"
+            package_name="${package_name%-*}"
+
+            # Use artifact directory name where available.
+            artifact_name=$(basename "$source_dir")
+
+            mkdir -p "packages/$artifact_name"
+            cp "$source_dir"/* "packages/$artifact_name/"
+          done < <(find downloaded -name release-tag.txt -print0)
+
+          echo "Organized packages:"
+          find packages -maxdepth 2 -type f -print
 
       - name: Create releases
         env:
