@@ -1,0 +1,27 @@
+# Maintainer: Alex Cao <alexc@grr.la>>
+
+pkgname=overskride
+pkgver=0.6.6
+pkgrel=0
+pkgdesc="A simple yet powerful bluetooth client"
+url="https://github.com/kaii-lb/overskride"
+license="GPL-3.0-or-later"
+arch="all"
+makedepends="blueprint-compiler cargo dbus-dev desktop-file-utils gettext graphene-dev gtk4.0-dev libadwaita-dev libpulse meson"
+options="!check" # no tests
+source="$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+
+build() {
+	abuild-meson \
+		-Db_lto=true \
+		. output
+    meson compile -C output
+}
+
+package() {
+  meson install -C output --no-rebuild --destdir "$pkgdir"
+}
+
+sha512sums="
+91bd107b8f385b6cfad5cb1e22cb4f6ed399bd1aff7b165e8da2a5478bfeb90f678b9404303a4016f8f68ecf0d531c24ab8f5f21945d36340b9c43607d7d44b3  overskride-0.6.6.tar.gz
+"

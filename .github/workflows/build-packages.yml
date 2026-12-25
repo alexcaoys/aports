@@ -162,32 +162,17 @@ jobs:
 
       - name: Collect artifacts
         run: |
-          mkdir -p artifacts
+          mkdir -p $HOME/artifacts
           # packages were built inside the docker container into $RUNNER_TEMP/pkgs
-          find "$RUNNER_TEMP/pkgs" -name '*.apk' -exec cp {} artifacts/ \; 2>/dev/null || true
+          find "$RUNNER_TEMP/pkgs" -name '*.apk' -exec cp {} $HOME/artifacts/
           # derive and stash the public key for the release
-          if [ -f "$HOME/.abuild/alex.rsa" ]; then
-            openssl rsa -in "$HOME/.abuild/alex.rsa" -pubout \
-              -out artifacts/alex.rsa.pub 2>/dev/null || true
-          fi
-          # sign the APKINDEX with the same key (build-base has abuild-sign
-          # preinstalled, runs as root by default)
-          if ls artifacts/*.apk >/dev/null 2>&1; then
-            docker run --rm \
-              -v "$PWD/artifacts:/artifacts" \
-              -v "$HOME/.abuild:/keys:ro" \
-              alpinelinux/build-base:latest /bin/sh -c '
-                apk index --allow-untrusted -o /artifacts/APKINDEX.tar.gz /artifacts/*.apk
-                abuild-sign -k "$(ls /keys/*.rsa | head -1)" /artifacts/APKINDEX.tar.gz
-              '
-          fi
-          ls -la artifacts/
+          ls -la $HOME/artifacts/
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
           name: packages-${{ matrix.package }}
-          path: artifacts/
+          path: $HOME/artifacts/
           retention-days: 30
           if-no-files-found: error
 
