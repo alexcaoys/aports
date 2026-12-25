@@ -132,14 +132,22 @@ jobs:
               /home/buildozer/.abuild \
               /home/buildozer/aports \
               /home/buildozer/packages
+          
           chmod 600 /home/buildozer/.abuild/*.rsa 2>/dev/null || true
+
           KEY=$(ls /home/buildozer/.abuild/*.rsa 2>/dev/null | head -1)
           if [ -z "$KEY" ]; then
             abuild-keygen -a -n
             KEY=$(ls /home/buildozer/.abuild/*.rsa | head -1)
           fi
+
           echo "PACKAGER_PRIVKEY=\"$KEY\"" > "/home/buildozer/.abuild/abuild.conf"
+
           cd "/home/buildozer/aports/$PKG"
+
+          echo -e "https://dl-cdn.alpinelinux.org/alpine/edge/community" | doas -u root tee -a /etc/apk/repositories
+          echo -e "https://dl-cdn.alpinelinux.org/alpine/edge/testing" | doas -u root tee -a /etc/apk/repositories
+
           # abuild post-build index/cleanup can fail with "UNTRUSTED
           # signature" or "No such package: .makedepends-<pkg>" in the
           # throwaway container. That happens AFTER the .apk files are
