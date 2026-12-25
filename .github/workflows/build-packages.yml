@@ -148,6 +148,8 @@ jobs:
           echo -e "https://dl-cdn.alpinelinux.org/alpine/edge/community" | doas -u root tee -a /etc/apk/repositories
           echo -e "https://dl-cdn.alpinelinux.org/alpine/edge/testing" | doas -u root tee -a /etc/apk/repositories
 
+          doas apk update
+
           # abuild post-build index/cleanup can fail with "UNTRUSTED
           # signature" or "No such package: .makedepends-<pkg>" in the
           # throwaway container. That happens AFTER the .apk files are
