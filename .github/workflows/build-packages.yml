@@ -183,29 +183,24 @@ jobs:
         run: |
           set -euo pipefail
 
-          mkdir -p "$HOME/artifacts"
-
-          echo "=== Build output ==="
-          find "$RUNNER_TEMP/pkgs" -type f -name '*.apk' -print
-
-          count=$(find "$RUNNER_TEMP/pkgs" -type f -name '*.apk' | wc -l)
-
-          if [ "$count" -eq 0 ]; then
-            echo "::error::No APK packages were generated"
-            exit 1
-          fi
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
 
           find "$RUNNER_TEMP/pkgs" -type f -name '*.apk' \
-            -exec cp -v {} "$HOME/artifacts/" \;
+            -exec cp -v {} "$GITHUB_WORKSPACE/artifacts/" \;
 
-          echo "=== Collected APKs ==="
-          ls -lh "$HOME/artifacts/"
+          echo "=== Collected artifacts ==="
+          ls -lah "$GITHUB_WORKSPACE/artifacts/"
+
+          if ! compgen -G "$GITHUB_WORKSPACE/artifacts/*.apk" >/dev/null; then
+            echo "::error::No APK files collected"
+            exit 1
+          fi
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
           name: packages-${{ matrix.package }}
-          path: $HOME/artifacts/
+          path: artifacts/*.apk
           retention-days: 30
           if-no-files-found: error
 
