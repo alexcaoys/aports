@@ -136,12 +136,21 @@ jobs:
           chmod 600 /home/buildozer/.abuild/*.rsa 2>/dev/null || true
 
           KEY=$(ls /home/buildozer/.abuild/*.rsa 2>/dev/null | head -1)
-          if [ -z "$KEY" ]; then
-            abuild-keygen -a -n
-            KEY=$(ls /home/buildozer/.abuild/*.rsa | head -1)
+
+          # Configure the signing key
+          echo "PACKAGER_PRIVKEY=\"$KEY\"" \
+            > "/home/buildozer/.abuild/abuild.conf"
+
+          # Trust our own signing key for local APK repository verification
+          if [ ! -f "${KEY}.pub" ]; then
+              echo "ERROR: Public signing key missing: ${KEY}.pub"
+              exit 1
           fi
 
-          echo "PACKAGER_PRIVKEY=\"$KEY\"" > "/home/buildozer/.abuild/abuild.conf"
+          doas install -m 0644 "${KEY}.pub" /etc/apk/keys/
+
+          echo "=== Trusted APK keys ==="
+          ls -l /etc/apk/keys/
 
           cd "/home/buildozer/aports/$PKG"
 
@@ -172,11 +181,25 @@ jobs:
 
       - name: Collect artifacts
         run: |
-          mkdir -p $HOME/artifacts
-          # packages were built inside the docker container into $RUNNER_TEMP/pkgs
-          find "$RUNNER_TEMP/pkgs" -name '*.apk' -exec cp {} $HOME/artifacts/
-          # derive and stash the public key for the release
-          ls -la $HOME/artifacts/
+          set -euo pipefail
+
+          mkdir -p "$HOME/artifacts"
+
+          echo "=== Build output ==="
+          find "$RUNNER_TEMP/pkgs" -type f -name '*.apk' -print
+
+          count=$(find "$RUNNER_TEMP/pkgs" -type f -name '*.apk' | wc -l)
+
+          if [ "$count" -eq 0 ]; then
+            echo "::error::No APK packages were generated"
+            exit 1
+          fi
+
+          find "$RUNNER_TEMP/pkgs" -type f -name '*.apk' \
+            -exec cp -v {} "$HOME/artifacts/" \;
+
+          echo "=== Collected APKs ==="
+          ls -lh "$HOME/artifacts/"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
