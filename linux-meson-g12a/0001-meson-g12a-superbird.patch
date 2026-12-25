@@ -1,8 +1,8 @@
 diff --git a/arch/arm64/boot/dts/amlogic/Makefile b/arch/arm64/boot/dts/amlogic/Makefile
-index 619dce79b020..14efe8bf34f9 100644
+index 57bc440fa55c..265984c3d2b1 100644
 --- a/arch/arm64/boot/dts/amlogic/Makefile
 +++ b/arch/arm64/boot/dts/amlogic/Makefile
-@@ -18,6 +18,7 @@ dtb-$(CONFIG_ARCH_MESON) += meson-g12a-fbx8am-brcm.dtb
+@@ -19,6 +19,7 @@ dtb-$(CONFIG_ARCH_MESON) += meson-g12a-fbx8am-brcm.dtb
  dtb-$(CONFIG_ARCH_MESON) += meson-g12a-fbx8am-realtek.dtb
  dtb-$(CONFIG_ARCH_MESON) += meson-g12a-radxa-zero.dtb
  dtb-$(CONFIG_ARCH_MESON) += meson-g12a-sei510.dtb
@@ -560,7 +560,7 @@ index 000000000000..8021ba45771b
 +					"amlogic,meson-g12a-gpio-intc";
 +};
 diff --git a/drivers/Kconfig b/drivers/Kconfig
-index 4915a63866b0..c46a5912ca14 100644
+index f2bed2ddeb66..2f054ff41bcc 100644
 --- a/drivers/Kconfig
 +++ b/drivers/Kconfig
 @@ -1,6 +1,8 @@
@@ -573,10 +573,10 @@ index 4915a63866b0..c46a5912ca14 100644
  
  source "drivers/amba/Kconfig"
 diff --git a/drivers/Makefile b/drivers/Makefile
-index 8e1ffa4358d5..c43441e7024b 100644
+index 0841ea851847..f7bd16378711 100644
 --- a/drivers/Makefile
 +++ b/drivers/Makefile
-@@ -197,3 +197,5 @@ obj-$(CONFIG_DPLL)		+= dpll/
+@@ -198,3 +198,5 @@ obj-y				+= resctrl/
  
  obj-$(CONFIG_DIBS)		+= dibs/
  obj-$(CONFIG_S390)		+= s390/
@@ -654,7 +654,7 @@ index 000000000000..cdbff60afadf
 + obj-$(CONFIG_AMLOGIC_GPIO_IRQ) += irq-meson-gpio-double-edge.o
 diff --git a/drivers/amlogic/irqchip/irq-meson-gpio-double-edge.c b/drivers/amlogic/irqchip/irq-meson-gpio-double-edge.c
 new file mode 100644
-index 000000000000..55694ba460f2
+index 000000000000..8e269070e646
 --- /dev/null
 +++ b/drivers/amlogic/irqchip/irq-meson-gpio-double-edge.c
 @@ -0,0 +1,486 @@
@@ -1086,8 +1086,8 @@ index 000000000000..55694ba460f2
 +		goto alloc_err2;
 +	}
 +
-+	intc->irqdomain = irq_domain_add_linear(node, intc->data->nr_hwirq,
-+			&meson_gpio_intc_domain_ops, intc);
++	intc->irqdomain = irq_domain_create_linear(of_fwnode_handle(node), 
++			intc->data->nr_hwirq, &meson_gpio_intc_domain_ops, intc);
 +	if (IS_ERR_OR_NULL(intc->irqdomain)) {
 +		ret = -ENOMEM;
 +		goto iomap_err;
@@ -3077,10 +3077,10 @@ index 000000000000..7e1098e63d72
 +};
 diff --git a/drivers/amlogic/tlsc6x/tlsc6x_comp.c b/drivers/amlogic/tlsc6x/tlsc6x_comp.c
 new file mode 100644
-index 000000000000..fd5c9602503c
+index 000000000000..e583789cb5be
 --- /dev/null
 +++ b/drivers/amlogic/tlsc6x/tlsc6x_comp.c
-@@ -0,0 +1,1293 @@
+@@ -0,0 +1,1292 @@
 +#include <linux/firmware.h>
 +#include <linux/platform_device.h>
 +#include <linux/delay.h>
@@ -3095,7 +3095,6 @@ index 000000000000..fd5c9602503c
 +#include <linux/input/mt.h>
 +#include <linux/of_device.h>
 +#include <linux/of_address.h>
-+#include <linux/of_gpio.h>
 +#include <linux/interrupt.h>
 +#include <linux/sched.h>
 +#include <linux/kthread.h>
@@ -4376,10 +4375,10 @@ index 000000000000..fd5c9602503c
 +}
 diff --git a/drivers/amlogic/tlsc6x/tlsc6x_main.c b/drivers/amlogic/tlsc6x/tlsc6x_main.c
 new file mode 100644
-index 000000000000..06d548a137bb
+index 000000000000..3c32ed38f204
 --- /dev/null
 +++ b/drivers/amlogic/tlsc6x/tlsc6x_main.c
-@@ -0,0 +1,878 @@
+@@ -0,0 +1,877 @@
 +/*
 + * This software is licensed under the terms of the GNU General Public
 + * License version 2, as published by the Free Software Foundation, and
@@ -4406,7 +4405,6 @@ index 000000000000..06d548a137bb
 +#include <linux/input/mt.h>
 +#include <linux/of_device.h>
 +#include <linux/of_address.h>
-+#include <linux/of_gpio.h>
 +
 +#include <linux/sched.h>
 +#include <linux/kthread.h>
@@ -5633,7 +5631,7 @@ index 000000000000..15e05e6846fb
 +	0x24,0xf4,0x20,0x03,0x30,0x6d,0xc0,0x46
 +};
 diff --git a/drivers/bluetooth/hci_bcm.c b/drivers/bluetooth/hci_bcm.c
-index fff845ed44e3..1c0cb9c4ddc7 100644
+index 9a103db7e355..eef465e88c8d 100644
 --- a/drivers/bluetooth/hci_bcm.c
 +++ b/drivers/bluetooth/hci_bcm.c
 @@ -147,6 +147,8 @@ struct bcm_device {
@@ -5655,7 +5653,7 @@ index fff845ed44e3..1c0cb9c4ddc7 100644
  	if (!bcm_request_irq(bcm))
  		err = bcm_setup_sleep(hu);
  
-@@ -1229,6 +1234,10 @@ static int bcm_of_probe(struct bcm_device *bdev)
+@@ -1226,6 +1231,10 @@ static int bcm_of_probe(struct bcm_device *bdev)
  {
  	bdev->use_autobaud_mode = device_property_read_bool(bdev->dev,
  							    "brcm,requires-autobaud-mode");
@@ -5666,7 +5664,7 @@ index fff845ed44e3..1c0cb9c4ddc7 100644
  	device_property_read_u32(bdev->dev, "max-speed", &bdev->oper_speed);
  	device_property_read_u8_array(bdev->dev, "brcm,bt-pcm-int-params",
  				      bdev->pcm_int_params, 5);
-@@ -1537,7 +1546,7 @@ static int bcm_serdev_probe(struct serdev_device *serdev)
+@@ -1534,7 +1543,7 @@ static int bcm_serdev_probe(struct serdev_device *serdev)
  	if (err)
  		return err;
  
@@ -5676,10 +5674,10 @@ index fff845ed44e3..1c0cb9c4ddc7 100644
  			 "No reset resource, using default baud rate\n");
  		bcmdev->oper_speed = bcmdev->init_speed;
 diff --git a/drivers/gpu/drm/meson/meson_dw_mipi_dsi.c b/drivers/gpu/drm/meson/meson_dw_mipi_dsi.c
-index 66c73c512b0e..c406b6df163a 100644
+index 867918e9f498..6a09ed385806 100644
 --- a/drivers/gpu/drm/meson/meson_dw_mipi_dsi.c
 +++ b/drivers/gpu/drm/meson/meson_dw_mipi_dsi.c
-@@ -129,7 +129,9 @@ static int dw_mipi_dsi_phy_init(void *priv_data)
+@@ -127,7 +127,9 @@ static int dw_mipi_dsi_phy_init(void *priv_data)
  		       FIELD_PREP(MIPI_DSI_TOP_IN_COLOR_MODE, venc_data_width) |
  		       FIELD_PREP(MIPI_DSI_TOP_COMP2_SEL, 2) |
  		       FIELD_PREP(MIPI_DSI_TOP_COMP1_SEL, 1) |
@@ -5691,10 +5689,10 @@ index 66c73c512b0e..c406b6df163a 100644
  
  	return phy_configure(mipi_dsi->phy, &mipi_dsi->phy_opts);
 diff --git a/drivers/gpu/drm/panel/panel-sitronix-st7701.c b/drivers/gpu/drm/panel/panel-sitronix-st7701.c
-index 2f79ec4a2063..4b52404bee36 100644
+index f16e0de1ea60..389aff1674b2 100644
 --- a/drivers/gpu/drm/panel/panel-sitronix-st7701.c
 +++ b/drivers/gpu/drm/panel/panel-sitronix-st7701.c
-@@ -520,6 +520,58 @@ static void rg28xx_gip_sequence(struct st7701 *st7701)
+@@ -521,6 +521,58 @@ static void rg28xx_gip_sequence(struct st7701 *st7701)
  	st7701_switch_cmd_bkx(st7701, false, 0);
  }
  
@@ -5753,7 +5751,7 @@ index 2f79ec4a2063..4b52404bee36 100644
  static void wf40eswaa6mnn0_gip_sequence(struct st7701 *st7701)
  {
  	ST7701_WRITE(st7701, 0xE0, 0x00, 0x28, 0x02);
-@@ -547,7 +599,7 @@ static int st7701_prepare(struct drm_panel *panel)
+@@ -548,7 +600,7 @@ static int st7701_prepare(struct drm_panel *panel)
  	struct st7701 *st7701 = panel_to_st7701(panel);
  	int ret;
  
@@ -5762,7 +5760,7 @@ index 2f79ec4a2063..4b52404bee36 100644
  
  	ret = regulator_bulk_enable(ARRAY_SIZE(st7701->supplies),
  				    st7701->supplies);
-@@ -555,7 +607,7 @@ static int st7701_prepare(struct drm_panel *panel)
+@@ -556,7 +608,7 @@ static int st7701_prepare(struct drm_panel *panel)
  		return ret;
  	msleep(20);
  
@@ -5771,7 +5769,7 @@ index 2f79ec4a2063..4b52404bee36 100644
  	msleep(150);
  
  	st7701_init_sequence(st7701);
-@@ -595,7 +647,7 @@ static int st7701_unprepare(struct drm_panel *panel)
+@@ -596,7 +648,7 @@ static int st7701_unprepare(struct drm_panel *panel)
  
  	msleep(st7701->sleep_delay);
  
@@ -5780,7 +5778,7 @@ index 2f79ec4a2063..4b52404bee36 100644
  
  	/**
  	 * During the Resetting period, the display will be blanked
-@@ -1157,6 +1209,118 @@ static const struct st7701_panel_desc rg28xx_desc = {
+@@ -1158,6 +1210,118 @@ static const struct st7701_panel_desc rg28xx_desc = {
  	.gip_sequence = rg28xx_gip_sequence,
  };
  
@@ -5899,7 +5897,7 @@ index 2f79ec4a2063..4b52404bee36 100644
  static const struct drm_display_mode wf40eswaa6mnn0_mode = {
  	.clock		= 18306,
  
-@@ -1388,6 +1552,7 @@ static const struct of_device_id st7701_dsi_of_match[] = {
+@@ -1389,6 +1553,7 @@ static const struct of_device_id st7701_dsi_of_match[] = {
  	{ .compatible = "densitron,dmt028vghmcmi-1a", .data = &dmt028vghmcmi_1a_desc },
  	{ .compatible = "elida,kd50t048a", .data = &kd50t048a_desc },
  	{ .compatible = "techstar,ts8550b", .data = &ts8550b_desc },
@@ -5908,7 +5906,7 @@ index 2f79ec4a2063..4b52404bee36 100644
  	{ }
  };
 diff --git a/drivers/pinctrl/meson/pinctrl-meson.c b/drivers/pinctrl/meson/pinctrl-meson.c
-index 4507dc8b5563..54725b421ea3 100644
+index 9fc30aee96a5..57e8511e74d2 100644
 --- a/drivers/pinctrl/meson/pinctrl-meson.c
 +++ b/drivers/pinctrl/meson/pinctrl-meson.c
 @@ -43,6 +43,7 @@
@@ -5962,7 +5960,7 @@ index 4507dc8b5563..54725b421ea3 100644
 +	pc->chip.to_irq = meson_gpio_to_irq;
  	pc->chip.base = -1;
  	pc->chip.ngpio = pc->data->num_pins;
- 	pc->chip.can_sleep = true;
+ 	pc->chip.can_sleep = false;
 @@ -680,6 +711,12 @@ static int meson_pinctrl_parse_dt(struct meson_pinctrl *pc)
  	pc->fwnode = gpiochip_node_get_first(pc->dev);
  	gpio_np = to_of_node(pc->fwnode);
