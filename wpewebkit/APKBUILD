@@ -1,0 +1,122 @@
+pkgname=wpewebkit
+pkgver=2.54.6
+pkgrel=0
+pkgdesc="WebKit port optimized for embedded devices (kiosk build with MiniBrowser)"
+url="https://wpewebkit.org"
+arch="aarch64 x86_64"
+license="LGPL-2.0-or-later AND BSD-2-Clause"
+depends="
+	bubblewrap
+	font-opensans
+	mesa-dri-gallium
+	mesa-egl
+	mesa-gles
+	xdg-dbus-proxy
+	"
+makedepends="
+	clang
+	cmake
+	eudev-dev
+	freetype-dev
+	gettext-dev
+	glib-dev
+	gperf
+	harfbuzz-dev
+	icu-dev
+	lcms2-dev
+	libdrm-dev
+	libepoxy-dev
+	libgcrypt-dev
+	libinput-dev
+	libjpeg-turbo-dev
+	libpng-dev
+	libseccomp-dev
+	libsoup3-dev
+	libtasn1-dev
+	libwebp-dev
+	libxkbcommon-dev
+	libxml2-dev
+	libxslt-dev
+	lld
+	llvm
+	mesa-dev
+	perl
+	python3
+	ruby
+	ruby-getoptlong
+	samurai
+	sqlite-dev
+	unifdef
+	wayland-dev
+	wayland-protocols
+	woff2-dev
+	"
+subpackages="$pkgname-dev"
+source="https://wpewebkit.org/releases/wpewebkit-$pkgver.tar.xz"
+options="!check"
+
+build() {
+	export CC=clang
+	export CXX=clang++
+	export AR=llvm-ar
+	export NM=llvm-nm
+	export RANLIB=llvm-ranlib
+	export LDFLAGS="$LDFLAGS -fuse-ld=lld"
+
+	# broken with fortify
+	export CFLAGS="${CFLAGS/-g/} -U_FORTIFY_SOURCE"
+	export CXXFLAGS="${CXXFLAGS/-g/} -U_FORTIFY_SOURCE"
+
+	# unified sources need up to ~2 GiB per compile job
+	local mem_kb=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+	local compile_max=$((mem_kb / (2 * 1024 * 1024)))
+	[ "$compile_max" -lt 1 ] && compile_max=1
+	[ "$compile_max" -gt "${JOBS:-$compile_max}" ] && compile_max=$JOBS
+	export WEBKIT_NINJA_COMPILE_MAX=$compile_max
+
+	# bindtextdomain is in libintl on musl, which upstream doesn't link
+	cmake -B build -G Ninja \
+		-DPORT=WPE \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_CXX_STANDARD_LIBRARIES=-lintl \
+		-DCMAKE_SKIP_RPATH=ON \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib \
+		-DENABLE_BUBBLEWRAP_SANDBOX=ON \
+		-DENABLE_MINIBROWSER=ON \
+		-DENABLE_WPE_PLATFORM=ON \
+		-DENABLE_WPE_PLATFORM_DRM=ON \
+		-DENABLE_WPE_PLATFORM_HEADLESS=ON \
+		-DENABLE_WPE_PLATFORM_WAYLAND=ON \
+		-DENABLE_WPE_LEGACY_API=OFF \
+		-DENABLE_DOCUMENTATION=OFF \
+		-DENABLE_GAMEPAD=OFF \
+		-DENABLE_INTROSPECTION=OFF \
+		-DENABLE_JOURNALD_LOG=OFF \
+		-DENABLE_MEDIA_RECORDER=OFF \
+		-DENABLE_MEDIA_SESSION=OFF \
+		-DENABLE_MEDIA_STREAM=OFF \
+		-DENABLE_PDFJS=OFF \
+		-DENABLE_SPEECH_SYNTHESIS=OFF \
+		-DENABLE_SPELLCHECK=OFF \
+		-DENABLE_VIDEO=OFF \
+		-DENABLE_WEBDRIVER=OFF \
+		-DENABLE_WEB_AUDIO=OFF \
+		-DENABLE_WEB_CODECS=OFF \
+		-DUSE_ATK=OFF \
+		-DUSE_AVIF=OFF \
+		-DUSE_GSTREAMER=OFF \
+		-DUSE_JPEGXL=OFF \
+		-DUSE_LIBBACKTRACE=OFF \
+		-DUSE_LIBHYPHEN=OFF \
+		-DUSE_SYSPROF_CAPTURE=OFF
+	cmake --build build
+}
+
+package() {
+	DESTDIR="$pkgdir" cmake --install build
+}
+
+sha512sums="
+28435f8061c56c9d4e6f55237dfa768c8ed84290c3690d423acf5f6c4d30d472cf8ff7af466f45e824d0f8f6505925d0c459581429cdce08aa621607d571889c  wpewebkit-2.54.6.tar.xz
+"
