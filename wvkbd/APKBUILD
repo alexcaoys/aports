@@ -1,0 +1,60 @@
+# Contributor: Maarten van Gompel <proycon@anaproy.nl>
+# Maintainer: Willow Barraco <contact@willowbarraco.fr>
+pkgname=wvkbd
+pkgver=0.21.1
+pkgrel=0
+pkgdesc="On-screen virtual keyboard for wayland compositors using wlroots"
+url="https://github.com/alexcaoys/wvkbd"
+arch="all"
+license="GPL-3.0-or-later"
+subpackages="
+	$pkgname-mobintl
+	$pkgname-deskintl
+	$pkgname-compact
+	$pkgname-doc
+	"
+options="!check" # has no tests
+makedepends="fontconfig wayland-dev libxkbcommon-dev pango-dev scdoc"
+source="
+	$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz
+	"
+builddir="$srcdir/$pkgname-$pkgver"
+
+build() {
+	sed -i -e 's/KBD_PIXEL_LANDSCAPE_HEIGHT 360/KBD_PIXEL_LANDSCAPE_HEIGHT 250/g' $builddir/layout.compact.h
+	make LAYOUT=mobintl all
+	make LAYOUT=deskintl all
+	make LAYOUT=compact all
+}
+
+package() {
+	depends="$pkgname-any"
+	make LAYOUT=mobintl PREFIX=/usr DESTDIR="$pkgdir" install
+	make LAYOUT=deskintl PREFIX=/usr DESTDIR="$pkgdir" install
+	make LAYOUT=compact PREFIX=/usr DESTDIR="$pkgdir" install
+}
+
+mobintl() {
+	pkgdesc="$pkgdesc - mobile international layout"
+	provides="$pkgname-any"
+	provider_priority="20"
+	amove "usr/bin/$subpkgname"
+}
+
+deskintl() {
+	pkgdesc="$pkgdesc - desktop international layout"
+	provides="$pkgname-any"
+	provider_priority="10"
+	amove "usr/bin/$subpkgname"
+}
+
+compact() {
+	pkgdesc="$pkgdesc - compact international layout"
+	provides="$pkgname-any"
+	provider_priority="30"
+	amove "usr/bin/$subpkgname"
+}
+
+sha512sums="
+bfd32af390282654d0602cb0b3411d763fef2f5d8d91f2a8105dacadb1cfc0dca1b4c54d3f003a41824062cf441a2c45ddcf0cf29e3b659880fec9579e0da83a  wvkbd-0.21.1.tar.gz
+"
