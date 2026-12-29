@@ -4,7 +4,7 @@ _flavor=${FLAVOR:-meson-g12a}
 pkgname=linux-$_flavor
 pkgver=7.3.11
 _kernver=${pkgver%.*}
-pkgrel=0
+pkgrel=1
 pkgdesc="Linux meson-g12a kernel (Radxa Zero / Superbird)"
 url="https://www.kernel.org"
 depends="initramfs-generator"
@@ -14,7 +14,7 @@ makedepends="$_depends_dev sed installkernel bc linux-headers linux-firmware-any
 options="!strip !check"
 source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$_kernver.tar.xz
 	0001-meson-g12a-superbird.patch
-	0002-meson-g12a-radxa-zero-hdmitx-i2c3-overlay.patch
+	0002-meson-g12a-radxa-zero-hdmitx-i2c3-ddc.patch
 	0005-x86-Compress-vmlinux-with-zstd-19-instead-of-22.patch
 	0006-kexec-add-kexec_load_disabled-boot-option.patch
 	0007-objtool-respect-AWK-setting.patch
@@ -308,9 +308,9 @@ sha512sums="
 e07eeb535217fa2d0848332c6ecd95d8e3959c2e6bf67eb38443c37700862621bfa92f29fd6d5ee28147f419b1a9c01d68f11bf7873dc3e2505fbe32f24def3f  patch-7.3.11.patch.xz
 14b99ea7cc2adc0798a183ac5f3e184587f2496c3b2d1d53b625574389891c69e8be375b5d03875fe859b09ac9314aa15da604087274ba815671135bd6a0e590  linux-7.3.tar.xz
 f943dd3a78425fbbbc91b03d309c422d9a69002c1ce9415387daa7f3446d5213b1c1e27c4757d6b7d960212b644ed4d13756f9f3ad4dde28a4a1eaf79d037e97  0001-meson-g12a-superbird.patch
-45378401dde9819fe0432d496c2814877c13402c58c8fe5b39999d9bfd002882c10fa735503d6e9529d7178193a45c0842bd0cbbee3edf0033ce49d6dbd28d4e  0002-meson-g12a-radxa-zero-hdmitx-i2c3-overlay.patch
+9e38633c78ece9264a241196671b4f56fa10bce2978b9edd4550e95862ca65c852d387c1a213e87cf8b96ccd9b68743e1757b67dd666d385492af43acf1490fc  0002-meson-g12a-radxa-zero-hdmitx-i2c3-ddc.patch
 13de75abaf01ff80be191f80af647f55af6056068aa8e9557de4a3b45d2c6669d7c9c8d3bf5ee67254839988ddf8674a203555fd4d41f56eb3bfabb1a230b8f5  0005-x86-Compress-vmlinux-with-zstd-19-instead-of-22.patch
 72a61f9d24d61948e040b7ff3982e9895d6b3cff92bd8c67bfef74507f8178b863365f6dcdad4e083ca6aae173f02da4df75857269c01ecb7724390e081222cd  0006-kexec-add-kexec_load_disabled-boot-option.patch
 38f1947531389a83fd41d7827c10b1bc563f219331f3dd65df8df1ad5f7323f79415bba481e5a2bbd80ff0edb4699c6cfc612f6447061801c5a0993a74167875  0007-objtool-respect-AWK-setting.patch
-7f6f933d0810d85848e4bbb14a9082f9be75e2dd19f3ca783dd7cc512e2a95c74a81c4a1869a5900e054883147f06acca4ffafa8bfbb979fb305aae09a751163  meson-g12a.aarch64.config
+266811a83a98caf574d00f86fca6e12c61f076c8758bdd362dcdb07468c7ddeb0867af8667c787e78ecd01d7d61a829196a7f111aa70e564bfd07a2d79427f9a  meson-g12a.aarch64.config
 "

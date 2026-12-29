@@ -1,0 +1,25 @@
+diff --git a/arch/arm64/boot/dts/amlogic/meson-g12a-radxa-zero.dts b/arch/arm64/boot/dts/amlogic/meson-g12a-radxa-zero.dts
+index 4bb1c2846c81..436b70c1c8b6 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-g12a-radxa-zero.dts
++++ b/arch/arm64/boot/dts/amlogic/meson-g12a-radxa-zero.dts
+@@ -251,7 +251,8 @@ &frddr_c {
+ 
+ &hdmi_tx {
+ 	status = "okay";
+-	pinctrl-0 = <&hdmitx_hpd_pins>, <&hdmitx_ddc_pins>;
++	ddc-i2c-bus = <&i2c3>;
++	pinctrl-0 = <&hdmitx_hpd_pins>;
+ 	pinctrl-names = "default";
+ 	hdmi-supply = <&hdmi_pw>;
+ };
+@@ -388,3 +389,9 @@ &uart_AO {
+ &usb {
+ 	status = "okay";
+ };
++
++&i2c3 {
++	status = "okay";
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c3_sck_h_pins &i2c3_sda_h_pins>;
++};
+\ No newline at end of file
