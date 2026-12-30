@@ -15,7 +15,7 @@ new file mode 100644
 index 000000000000..8021ba45771b
 --- /dev/null
 +++ b/arch/arm64/boot/dts/amlogic/meson-g12a-superbird.dts
-@@ -0,0 +1,543 @@
+@@ -0,0 +1,544 @@
 +// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 +/*
 + * Copyright (c) 2018 BayLibre SAS. All rights reserved.
@@ -558,6 +558,7 @@ index 000000000000..8021ba45771b
 +&gpio_intc {
 +	 compatible = "amlogic,meson-gpio-intc-ext",
 +					"amlogic,meson-g12a-gpio-intc";
++	 interrupt-parent = <&gic>;
 +};
 diff --git a/drivers/Kconfig b/drivers/Kconfig
 index f2bed2ddeb66..2f054ff41bcc 100644
@@ -657,7 +658,7 @@ new file mode 100644
 index 000000000000..8e269070e646
 --- /dev/null
 +++ b/drivers/amlogic/irqchip/irq-meson-gpio-double-edge.c
-@@ -0,0 +1,486 @@
+@@ -0,0 +1,504 @@
 +/*
 + * drivers/amlogic/irqchip/irq-meson-gpio-double-edge.c
 + *
@@ -1050,6 +1051,11 @@ index 000000000000..8e269070e646
 +	int ret;
 +	int idx;
 +
++	if (!parent) {
++		pr_err("%s: missing parent interrupt controller\n", DRIVER_NAME);
++		return -EINVAL;
++	}
++
 +	intc = kzalloc(sizeof(struct meson_gpio_intc), GFP_KERNEL);
 +	if (!intc)
 +		return -ENOMEM;
@@ -1100,7 +1106,7 @@ index 000000000000..8e269070e646
 +		if (ret < 0) {
 +			pr_err("%s: fail to read property value\n",
 +					DRIVER_NAME);
-+			goto iomap_err;
++			goto irq_err;
 +		}
 +
 +		parent_irq.np = parent;
@@ -1110,6 +1116,12 @@ index 000000000000..8e269070e646
 +		parent_irq.args[2] = IRQ_TYPE_EDGE_RISING;
 +
 +		parent_virq = irq_create_of_mapping(&parent_irq);
++		if (!parent_virq) {
++			pr_err("%s: fail to map parent interrupt %d\n",
++			       DRIVER_NAME, parent_hwirq);
++			ret = -EINVAL;
++			goto irq_err;
++		}
 +
 +		intc->parent_irqs[idx].virq = parent_virq;
 +		intc->parent_irqs[idx].owner = NO_IRQ;
@@ -1125,6 +1137,13 @@ index 000000000000..8e269070e646
 +
 +	return 0;
 +
++irq_err:
++	while (idx--) {
++		parent_virq = intc->parent_irqs[idx].virq;
++		irq_set_chained_handler_and_data(parent_virq, NULL, NULL);
++		irq_dispose_mapping(parent_virq);
++	}
++	irq_domain_remove(intc->irqdomain);
 +iomap_err:
 +	iounmap(intc->base);
 +
