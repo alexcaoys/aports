@@ -4,7 +4,7 @@ _flavor=${FLAVOR:-meson-g12a}
 pkgname=linux-$_flavor
 pkgver=7.3.11
 _kernver=${pkgver%.*}
-pkgrel=3
+pkgrel=4
 pkgdesc="Linux meson-g12a kernel (Radxa Zero / Superbird)"
 url="https://www.kernel.org"
 depends="initramfs-generator"
@@ -310,5 +310,5 @@ e07eeb535217fa2d0848332c6ecd95d8e3959c2e6bf67eb38443c37700862621bfa92f29fd6d5ee2
 9e38633c78ece9264a241196671b4f56fa10bce2978b9edd4550e95862ca65c852d387c1a213e87cf8b96ccd9b68743e1757b67dd666d385492af43acf1490fc  0002-meson-g12a-radxa-zero-hdmitx-i2c3-ddc.patch
 72a61f9d24d61948e040b7ff3982e9895d6b3cff92bd8c67bfef74507f8178b863365f6dcdad4e083ca6aae173f02da4df75857269c01ecb7724390e081222cd  0006-kexec-add-kexec_load_disabled-boot-option.patch
 38f1947531389a83fd41d7827c10b1bc563f219331f3dd65df8df1ad5f7323f79415bba481e5a2bbd80ff0edb4699c6cfc612f6447061801c5a0993a74167875  0007-objtool-respect-AWK-setting.patch
-e8a572baf4978f1236ea51e3198246f2a09c740776cfef56450ff57d129a830fbb697561dbd0de69ea67c538c2c678c01cef67cd15aaf0b4d12a100786bbbad8  meson-g12a.aarch64.config
+417eec76a596e7807253860cdabc79ceb99e9c0ac3283691270ae7202dcfb4e32152c95f38668451e2be3f7e67b55955093849ddb0626581618953bc558c4062  meson-g12a.aarch64.config
 "
